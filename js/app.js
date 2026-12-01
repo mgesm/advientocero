@@ -3,8 +3,8 @@
  */
 
 (() => {
-  const APP_VERSION = "v2.27.0";
-  const CACHE_TAG = "adviento-cero-v2.27.0";
+  const APP_VERSION = "v2.27.1";
+  const CACHE_TAG = "adviento-cero-v2.27.1";
   const ROLE_KEY = "adviento_player_role";
   const DEDICATION_SEEN_KEY = "adviento_dedication_seen_v1";
   const DRAFTS_KEY = "adviento_drafts_v1";
@@ -4947,42 +4947,47 @@
 
   function openChatModal(triggerEl) {
     if (!currentRole) return;
+    const drawer = document.getElementById("chat-drawer");
+    if (!drawer) return;
     const partnerRole = currentRole === "miguel" ? "patri" : "miguel";
     const partnerName = partnerRole === "miguel" ? "Miguel" : "Patri";
     const partnerOnline = window.SyncEngine.isRoleOnline(partnerRole);
     const lastSeen = syncState.presence?.[partnerRole]?.lastSeen;
     const presText = partnerOnline
-      ? "En línea ahora"
-      : lastSeen ? `Últ. vez ${formatRelTime(lastSeen)}` : "Sin conexión activa";
+      ? "En línea"
+      : lastSeen ? `Últ. vez ${formatRelTime(lastSeen)}` : "Desconectado";
     const defaultTagDay = activeTab === "day" && selectedDayNum >= 1 && selectedDayNum <= 24;
     const dayNumStr = String(selectedDayNum).padStart(2, "0");
 
-    showModal(`
-      <div class="chat-modal-head">
-        <div>
-          <span class="badge badge-frost">CHAT EN VIVO · MIGUEL Y PATRI</span>
-          <h3 id="adv-modal-title" class="serif" style="font-size:1.38rem;margin:6px 0 2px;">Canal con ${esc(partnerName)}</h3>
+    drawer.innerHTML = `
+      <div class="chat-modal-head" style="margin-bottom:8px;">
+        <div style="min-width:0;">
+          <div style="font-weight:700;font-size:0.95rem;color:#FFFBEB;">Chat con ${esc(partnerName)}</div>
+          <span class="chat-presence-pill">
+            <span id="chat-presence-dot" class="chat-presence-dot ${partnerOnline ? "is-online" : ""}" aria-hidden="true"></span>
+            <span id="chat-presence-label">${esc(presText)}</span>
+          </span>
         </div>
-        <span class="chat-presence-pill">
-          <span id="chat-presence-dot" class="chat-presence-dot ${partnerOnline ? "is-online" : ""}" aria-hidden="true"></span>
-          <span id="chat-presence-label">${esc(presText)}</span>
-        </span>
+        <button type="button" class="chat-drawer-close" id="chat-drawer-close-btn" aria-label="Cerrar chat">×</button>
       </div>
       <div id="chat-thread-box" class="chat-thread" role="log" aria-live="polite" aria-label="Mensajes del chat">${buildChatThreadHtml()}</div>
       <form id="chat-compose-form" class="chat-compose-form">
         <div class="chat-tag-row">
           <label class="chat-tag-check">
             <input type="checkbox" id="chat-tag-day-chk" ${defaultTagDay ? "checked" : ""}>
-            <span>Etiquetar como Día ${dayNumStr}</span>
+            <span>Etiquetar Día ${dayNumStr}</span>
           </label>
-          <span class="mono" style="font-size:0.66rem;">Máx. 600 car.</span>
+          <span class="mono" style="font-size:0.64rem;">Máx. 600</span>
         </div>
         <div class="chat-compose-row">
           <input type="text" id="chat-msg-input" class="adv-input" maxlength="600" autocomplete="off" aria-label="Mensaje para ${esc(partnerName)}" placeholder="Escribe a ${esc(partnerName)}...">
           <button type="submit" class="btn btn-sm btn-primary" id="chat-send-btn">Enviar</button>
         </div>
       </form>
-    `, triggerEl);
+    `;
+    drawer.classList.add("open");
+    drawer.setAttribute("aria-hidden", "false");
+    document.body.classList.add("chat-drawer-open");
     chatModalOpen = true;
     markChatAsRead();
     updateChatFabBadge();
@@ -4990,6 +4995,7 @@
     const thread = document.getElementById("chat-thread-box");
     if (thread) thread.scrollTop = thread.scrollHeight;
 
+    document.getElementById("chat-drawer-close-btn")?.addEventListener("click", () => closeChatDrawer());
     document.getElementById("chat-compose-form")?.addEventListener("submit", (e) => {
       e.preventDefault();
       const inp = document.getElementById("chat-msg-input");
@@ -5008,6 +5014,17 @@
       const box = document.getElementById("chat-thread-box");
       if (box) box.scrollTop = box.scrollHeight;
     });
+  }
+
+  function closeChatDrawer() {
+    const drawer = document.getElementById("chat-drawer");
+    if (drawer) {
+      drawer.classList.remove("open");
+      drawer.setAttribute("aria-hidden", "true");
+    }
+    document.body.classList.remove("chat-drawer-open");
+    chatModalOpen = false;
+    updateChatFabBadge();
   }
 
   let partnerToastBaselineReady = false;
@@ -5188,6 +5205,8 @@
           window.DoorRituals.dismiss();
         } else if (document.getElementById("adv-modal")?.classList.contains("open")) {
           closeModal();
+        } else if (chatModalOpen) {
+          closeChatDrawer();
         } else if (document.getElementById("identity-overlay")?.classList.contains("open") && currentRole) {
           closeIdentityOverlay();
         }
@@ -5324,7 +5343,7 @@
       renderActiveTab();
       updateDockIndicator();
       updateChatFabBadge();
-      if (chatModalOpen && document.getElementById("adv-modal")?.classList.contains("open")) {
+      if (chatModalOpen) {
         refreshOpenChatThread();
       }
       if (openModalSuspectId && document.getElementById("adv-modal")?.classList.contains("open")) {
