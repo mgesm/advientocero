@@ -3,8 +3,8 @@
  */
 
 (() => {
-  const APP_VERSION = "v2.27.1";
-  const CACHE_TAG = "adviento-cero-v2.27.1";
+  const APP_VERSION = "v2.27.2";
+  const CACHE_TAG = "adviento-cero-v2.27.2";
   const ROLE_KEY = "adviento_player_role";
   const DEDICATION_SEEN_KEY = "adviento_dedication_seen_v1";
   const DRAFTS_KEY = "adviento_drafts_v1";
@@ -4921,14 +4921,17 @@
     }).join("");
   }
 
-  function refreshOpenChatThread() {
+  function refreshOpenChatThread(forceScroll = false) {
     if (!chatModalOpen) return;
     const thread = document.getElementById("chat-thread-box");
     if (!thread) return;
-    const nearBottom = (thread.scrollHeight - thread.scrollTop - thread.clientHeight) < 80;
+    const nearBottom = forceScroll || (thread.scrollHeight - thread.scrollTop - thread.clientHeight) < 140;
     thread.innerHTML = buildChatThreadHtml();
     if (nearBottom) {
       thread.scrollTop = thread.scrollHeight;
+      requestAnimationFrame(() => {
+        if (thread.isConnected) thread.scrollTop = thread.scrollHeight;
+      });
     }
     const partnerRole = currentRole === "miguel" ? "patri" : "miguel";
     const partnerOnline = window.SyncEngine.isRoleOnline(partnerRole);
@@ -5010,9 +5013,7 @@
       window.AudioFX.click();
       window.SyncEngine.sendChatMessage(currentRole, clean, dTag);
       inp.value = "";
-      refreshOpenChatThread();
-      const box = document.getElementById("chat-thread-box");
-      if (box) box.scrollTop = box.scrollHeight;
+      refreshOpenChatThread(true);
     });
   }
 

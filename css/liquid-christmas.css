@@ -1944,9 +1944,10 @@ body.keyboard-open .chat-drawer.open {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  min-height: 140px;
-  flex: 1;
+  min-height: 0;
+  flex: 1 1 auto;
   overflow-y: auto;
+  overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   padding: 10px 8px;
   border-radius: var(--vg-radius-md);
