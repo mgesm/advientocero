@@ -3,8 +3,8 @@
  */
 
 (() => {
-  const APP_VERSION = "v2.27.2";
-  const CACHE_TAG = "adviento-cero-v2.27.2";
+  const APP_VERSION = "v2.27.3";
+  const CACHE_TAG = "adviento-cero-v2.27.3";
   const ROLE_KEY = "adviento_player_role";
   const DEDICATION_SEEN_KEY = "adviento_dedication_seen_v1";
   const DRAFTS_KEY = "adviento_drafts_v1";
@@ -5381,13 +5381,7 @@
       navigator.serviceWorker.addEventListener("controllerchange", () => {
         if (hadController && !swRefreshing) {
           swRefreshing = true;
-          const ae = document.activeElement;
-          const busyEditing = Boolean(ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName)) || Boolean(window.SyncEngine.getStatus().dirty);
-          if (busyEditing) {
-            showToast("Nueva versión de la app lista.", "Actualizar", () => window.location.reload());
-          } else {
-            window.location.reload();
-          }
+          showToast("Nueva versión de la app lista.", "Actualizar", () => window.location.reload());
         }
       });
     }

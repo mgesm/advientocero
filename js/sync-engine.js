@@ -607,8 +607,6 @@ window.SyncEngine = (() => {
             } else {
               clearWriteOk(seq);
             }
-          } else {
-            clearWriteOk(seq);
           }
         });
       } else if (decoded) {
