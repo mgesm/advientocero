@@ -3,8 +3,8 @@
  */
 
 (() => {
-  const APP_VERSION = "v2.26.3";
-  const CACHE_TAG = "adviento-cero-v2.26.3";
+  const APP_VERSION = "v2.26.4";
+  const CACHE_TAG = "adviento-cero-v2.26.4";
   const ROLE_KEY = "adviento_player_role";
   const DEDICATION_SEEN_KEY = "adviento_dedication_seen_v1";
   const DRAFTS_KEY = "adviento_drafts_v1";

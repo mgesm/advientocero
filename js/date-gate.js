@@ -19,6 +19,8 @@ window.DateGate = (() => {
       if (!storage.getItem(ADMIN_KEY)) {
         storage.setItem(ADMIN_KEY, "24");
       }
+    } else {
+      storage.removeItem(ADMIN_FLAG);
     }
   }
 
