@@ -3,8 +3,8 @@
  */
 
 (() => {
-  const APP_VERSION = "v2.27.3";
-  const CACHE_TAG = "adviento-cero-v2.27.3";
+  const APP_VERSION = "v2.27.4";
+  const CACHE_TAG = "adviento-cero-v2.27.4";
   const ROLE_KEY = "adviento_player_role";
   const DEDICATION_SEEN_KEY = "adviento_dedication_seen_v1";
   const DRAFTS_KEY = "adviento_drafts_v1";
@@ -3774,6 +3774,7 @@
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" class="btn btn-sm ${window.AudioFX.isMuted() ? "btn-ghost" : "btn-gold"}" id="pref-audio-btn">${window.AudioFX.isMuted() ? "Audio: OFF" : "Audio: ON"}</button>
           <button type="button" class="btn btn-sm btn-frost" id="pref-sync-diag-btn">Estado de Nube</button>
+          <button type="button" class="btn btn-sm btn-ghost" id="pref-switch-role-btn">Cambiar perfil (${currentRole === "miguel" ? "Miguel" : "Patri"})</button>
           <button type="button" class="btn btn-sm ${userPrefs.fontBoost ? "btn-gold" : "btn-ghost"}" id="pref-font-btn">Texto +15%: ${userPrefs.fontBoost ? "ON" : "OFF"}</button>
           <button type="button" class="btn btn-sm ${userPrefs.nightSoft ? "btn-gold" : "btn-ghost"}" id="pref-night-btn">Lectura Nocturna: ${userPrefs.nightSoft ? "ON" : "OFF"}</button>
           <button type="button" class="btn btn-sm ${userPrefs.reducedMotion ? "btn-gold" : "btn-ghost"}" id="pref-motion-btn">Animación reducida: ${userPrefs.reducedMotion ? "ON" : "OFF"}</button>
@@ -3988,6 +3989,7 @@
       renderExpedienteView(true);
     });
     document.getElementById("pref-sync-diag-btn")?.addEventListener("click", () => openSyncDiagModal());
+    document.getElementById("pref-switch-role-btn")?.addEventListener("click", () => openIdentityOverlay());
 
     document.getElementById("pref-font-btn")?.addEventListener("click", () => {
       userPrefs.fontBoost = !userPrefs.fontBoost;
