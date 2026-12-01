@@ -3,14 +3,15 @@
  */
 
 (() => {
-  const APP_VERSION = "v2.26.4";
-  const CACHE_TAG = "adviento-cero-v2.26.4";
+  const APP_VERSION = "v2.27.0";
+  const CACHE_TAG = "adviento-cero-v2.27.0";
   const ROLE_KEY = "adviento_player_role";
   const DEDICATION_SEEN_KEY = "adviento_dedication_seen_v1";
   const DRAFTS_KEY = "adviento_drafts_v1";
   const PREFS_KEY = "adviento_prefs_v1";
   const UNSEALED_DOORS_KEY = "adviento_unsealed_doors_v1";
   const GIFT_ENVELOPE_OPEN_KEY = "adviento_gift_envelope_open_v1";
+  const CHAT_LAST_READ_KEY = "adviento_chat_last_read_v1";
   const Store = window.SafeStorage || window.localStorage;
 
   function scopedKey(baseKey) {
@@ -64,6 +65,7 @@
   let noteTimer = null;
   let isSubmitting = false;
   let openModalSuspectId = null;
+  let chatModalOpen = false;
   let lastFocusedEl = null;
   let initialRemoteApplied = false;
   let lockedScrollY = 0;
@@ -761,6 +763,7 @@
     lastExpedienteSignature = "";
     renderAdminBar();
     renderActiveTab();
+    updateChatFabBadge();
     if (!opts.skipDedication) maybeShowFirstDedication();
   }
 
@@ -1638,6 +1641,7 @@
             Store.removeItem(scopedKey(DRAFTS_KEY));
             Store.removeItem(scopedKey(UNSEALED_DOORS_KEY));
             Store.removeItem(scopedKey(GIFT_ENVELOPE_OPEN_KEY));
+            Store.removeItem(scopedKey(CHAT_LAST_READ_KEY));
           } catch (_) {}
           resetSessionUiState();
           expedienteTab = "case";
@@ -1835,7 +1839,8 @@
     const canJumpPartnerAct = partnerAct && (
       (partnerAct.kind === "day" && partnerAct.day && window.DateGate.isDayOpen(partnerAct.day)) ||
       (partnerAct.kind === "suspect" && partnerAct.suspectId) ||
-      partnerAct.kind === "notes"
+      partnerAct.kind === "notes" ||
+      partnerAct.kind === "chat"
     );
     const partnerActivityHtml = partnerAct
       ? `
@@ -1988,6 +1993,8 @@
         suspectsTab = "notes";
         lastSuspectsSignature = "";
         switchTab("suspects", { scrollToTop: true });
+      } else if (partnerAct.kind === "chat") {
+        openChatModal(e.currentTarget);
       }
     });
 
@@ -2125,7 +2132,20 @@
     const partnerDispatch = dispatchObj[partnerKey];
     const myDispatch = dispatchObj[role];
 
-    const hintTiers = ["Nivel 1 · Orientación", "Nivel 2 · Conexión asimétrica", "Nivel 3 · Guía directa"];
+    const effectiveHints = [];
+    if (roleData.partnerHint) {
+      effectiveHints.push({
+        tier: `Nivel 1 · Qué hablar con ${partnerName}`,
+        text: roleData.partnerHint
+      });
+    }
+    const baseTiers = roleData.partnerHint
+      ? ["Nivel 2 · Orientación", "Nivel 3 · Conexión asimétrica", "Nivel 4 · Guía directa"]
+      : ["Nivel 1 · Orientación", "Nivel 2 · Conexión asimétrica", "Nivel 3 · Guía directa"];
+    (dayObj.hints || []).forEach((h, i) => {
+      effectiveHints.push({ tier: baseTiers[i] || `Pista ${effectiveHints.length + 1}`, text: h });
+    });
+    const maxHints = effectiveHints.length;
 
     let validationHtml = "";
     if (!isSolved) {
@@ -2325,7 +2345,7 @@
                 <span class="adv-diploma-lbl">Puertas resueltas</span>
               </div>
               <div class="adv-diploma-stat">
-                <span class="adv-diploma-val">${totalHintsFinal}/72</span>
+                <span class="adv-diploma-val">${totalHintsFinal}/96</span>
                 <span class="adv-diploma-lbl">Pistas usadas</span>
               </div>
               <div class="adv-diploma-stat">
@@ -2367,10 +2387,10 @@
       }
     }
 
-    const hintsHtml = (dayObj.hints || []).slice(0, hintsCount).map((h, i) => `
+    const hintsHtml = effectiveHints.slice(0, hintsCount).map((h) => `
       <div class="hint-item">
-        <div class="mono" style="font-size:0.68rem;color:var(--adv-gold-soft);margin-bottom:3px;">${esc(hintTiers[i] || `Pista ${i + 1}`)}</div>
-        <div>${esc(h)}</div>
+        <div class="mono" style="font-size:0.68rem;color:var(--adv-gold-soft);margin-bottom:3px;">${esc(h.tier)}</div>
+        <div>${esc(h.text)}</div>
       </div>
     `).join("");
 
@@ -2432,6 +2452,7 @@
 
         <div class="cross-peek-bar">
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-frost" data-open-chat>Chat</button>
             <button type="button" class="btn btn-sm btn-ghost" data-peek-sheet="suspects">Sospechosos</button>
             <button type="button" class="btn btn-sm btn-ghost" data-peek-sheet="map">Plano</button>
             <button type="button" class="btn btn-sm btn-ghost" data-peek-sheet="notes">Libreta</button>
@@ -2454,26 +2475,11 @@
           <p style="font-size:0.84rem;color:var(--vg-text-secondary);margin-bottom:12px;">${esc(roleData.brief)}</p>
           <div style="margin-bottom:14px;">${window.DayArtifacts ? window.DayArtifacts.render(dayObj.day, role) : ""}</div>
           <div class="clue-box">${roleData.clueHtml}</div>
-          <div class="partner-callout">
-            <span style="flex-shrink:0;margin-top:1px;">${getSvg("users")}</span>
-            <div><strong>Qué hablar con ${partnerName}:</strong> ${esc(roleData.partnerHint)}</div>
-          </div>
           <div id="widget-mount">${window.PuzzleEngine.renderWidgetHtml(dayObj.day, role, roleData.widget)}</div>
 
           <details class="widget-scratchpad" ${(prevScratchOpen || draftsStore.scratch?.[draftRoleKey] || draftsStore.scratch?.[String(dayObj.day)]) ? "open" : ""}>
             <summary>Bloc de cálculo local · Día ${String(dayObj.day).padStart(2, "0")} (solo este móvil)</summary>
             <textarea id="widget-scratch-area" class="adv-textarea" style="min-height:78px;margin-top:8px;font-size:16px;" placeholder="Anota aquí pistas dictadas, cuentas o descartes rápidos para no necesitar papel...">${esc(draftsStore.scratch?.[draftRoleKey] ?? draftsStore.scratch?.[String(dayObj.day)] ?? "")}</textarea>
-          </details>
-
-          <details id="day-dispatch-details" ${prevDispatchOpen ? "open" : ""} style="margin-top:12px;border-top:1px dashed rgba(255,255,255,0.12);padding-top:10px;">
-            <summary class="mono" style="font-size:0.74rem;color:var(--adv-frost);cursor:pointer;">Parte de Enlace Asimétrico con ${partnerName}</summary>
-            <div style="margin-top:8px;">
-              ${partnerDispatch?.text ? `<div class="clue-box" style="margin-bottom:8px;font-size:0.8rem;"><strong>Dato enviado por ${partnerName}:</strong> ${esc(partnerDispatch.text)}</div>` : `<div class="mono" style="font-size:0.72rem;color:var(--vg-text-muted);margin-bottom:8px;">${partnerName} aún no ha remitido ningún dato en esta puerta.</div>`}
-              <form id="dispatch-form" style="display:flex;gap:8px;">
-                <input type="text" id="dispatch-input" class="adv-input" aria-label="Dato para enviar a ${partnerName}" value="${esc(prevFocusState?.id === "dispatch-input" && prevDispatchDraft !== undefined ? prevDispatchDraft : (myDispatch?.text || ""))}" placeholder="Enviar dato breve a ${partnerName}..." style="min-height:44px;min-width:0;">
-                <button type="submit" class="btn btn-sm btn-frost" style="flex-shrink:0;">Enviar</button>
-              </form>
-            </div>
           </details>
         </div>
 
@@ -2483,9 +2489,9 @@
         ${(!isSolved && !(dayObj.day === 24 && syncState.finalVerdictSolved)) ? `
           <div class="glass-card day-hints-card" style="padding:16px;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-              <span style="font-size:0.84rem;font-weight:600;">¿Atascados? Pistas graduadas (${hintsCount}/3)</span>
-              <button type="button" class="btn btn-sm btn-ghost" id="reveal-hint-btn" ${hintsCount >= 3 ? "disabled" : ""}>
-                ${hintsCount >= 3 ? "Máximo alcanzado" : `Mostrar Pista ${hintsCount + 1}`}
+              <span style="font-size:0.84rem;font-weight:600;">¿Atascados? Pistas graduadas (${hintsCount}/${maxHints})</span>
+              <button type="button" class="btn btn-sm btn-ghost" id="reveal-hint-btn" ${hintsCount >= maxHints ? "disabled" : ""}>
+                ${hintsCount >= maxHints ? "Máximo alcanzado" : `Mostrar Pista ${hintsCount + 1}`}
               </button>
             </div>
             <div class="hints-accordion">${hintsHtml}</div>
@@ -2629,21 +2635,6 @@
 
     container.querySelectorAll("[data-back-cal], [data-back-cal-bottom]").forEach((btn) => {
       btn.addEventListener("click", () => switchTab("calendar"));
-    });
-
-    document.getElementById("dispatch-form")?.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const inp = document.getElementById("dispatch-input");
-      if (!inp) return;
-      const clean = inp.value.trim();
-      if (!clean) {
-        window.AudioFX.error();
-        showToast("Escribe un dato antes de enviarlo.");
-        return;
-      }
-      window.SyncEngine.sendFieldDispatch(dayObj.day, role, clean);
-      clearKeyboardOpen();
-      showToast(`Dato remitido a ${partnerName}.`);
     });
 
     const hintBtn = document.getElementById("reveal-hint-btn");
@@ -4043,7 +4034,7 @@
       const lines = [
         `# DIARIO DE INVESTIGACIÓN — ADVIENTO CERO`,
         `Fecha exportación: ${new Date().toLocaleString("es-ES")}`,
-        `Puertas resueltas: ${solvedDaysArr.length}/24 · Pistas usadas: ${totalHintsExp}/72`,
+        `Puertas resueltas: ${solvedDaysArr.length}/24 · Pistas usadas: ${totalHintsExp}/96`,
         ``,
         `## Resoluciones`,
         ...(solvedDaysArr.length
@@ -4218,6 +4209,7 @@
     const body = document.getElementById("adv-modal-body");
     if (!modal || !body) return;
     openModalSuspectId = null;
+    chatModalOpen = false;
     if (typeof onModalCloseCleanup === "function") {
       try { onModalCloseCleanup(); } catch (_) {}
       onModalCloseCleanup = null;
@@ -4277,6 +4269,7 @@
     }
     modal.classList.remove("open");
     openModalSuspectId = null;
+    chatModalOpen = false;
     if (!document.getElementById("identity-overlay")?.classList.contains("open")) {
       unlockBodyScroll();
       if (window.resumeSnow) window.resumeSnow();
@@ -4354,7 +4347,7 @@
             <div class="album-stats-grid">
               <div class="album-stat-box"><strong>${effectiveSolved}/24</strong><span>Puertas resueltas</span></div>
               <div class="album-stat-box"><strong>${discardedTotal}</strong><span>Descartes</span></div>
-              <div class="album-stat-box"><strong>${totalHints}/72</strong><span>Pistas usadas</span></div>
+              <div class="album-stat-box"><strong>${totalHints}/96</strong><span>Pistas usadas</span></div>
               <div class="album-stat-box"><strong>${ratedTotal}</strong><span>Fichas anotadas</span></div>
             </div>
             ${giftReady ? `
@@ -4855,6 +4848,168 @@
     openDedicationModal(null, { isFirstTime: true });
   }
 
+  function getSortedChatMessages(stObj) {
+    const map = (stObj || syncState).chatMessages || {};
+    return Object.values(map)
+      .filter((m) => m && m.text && (m.byRole === "miguel" || m.byRole === "patri"))
+      .sort((a, b) => (Number(a.at) || 0) - (Number(b.at) || 0));
+  }
+
+  function getChatLastReadAt() {
+    try {
+      return Number(Store.getItem(scopedKey(CHAT_LAST_READ_KEY)) || 0) || 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  function markChatAsRead(ts) {
+    const msgs = getSortedChatMessages();
+    const latestAt = msgs.length ? Number(msgs[msgs.length - 1].at || 0) : 0;
+    const mark = Math.max(Number(ts) || 0, latestAt, Date.now());
+    try { Store.setItem(scopedKey(CHAT_LAST_READ_KEY), String(mark)); } catch (_) {}
+  }
+
+  function getUnreadChatCount() {
+    if (!currentRole) return 0;
+    const lastRead = getChatLastReadAt();
+    return getSortedChatMessages().filter((m) => m.byRole !== currentRole && Number(m.at || 0) > lastRead).length;
+  }
+
+  function updateChatFabBadge() {
+    const fab = document.getElementById("chat-fab-btn");
+    const badge = document.getElementById("chat-fab-badge");
+    if (!fab) return;
+    fab.classList.toggle("visible", Boolean(currentRole));
+    const unread = getUnreadChatCount();
+    if (badge) {
+      badge.textContent = unread > 9 ? "9+" : String(unread);
+      badge.classList.toggle("visible", unread > 0);
+    }
+    const partnerName = currentRole === "miguel" ? "Patri" : "Miguel";
+    fab.setAttribute("aria-label", unread > 0 ? `Abrir chat con ${partnerName} (${unread} mensajes sin leer)` : `Abrir chat con ${partnerName}`);
+  }
+
+  function formatChatTime(ts) {
+    if (!ts) return "";
+    try {
+      return new Date(Number(ts)).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function buildChatThreadHtml() {
+    const msgs = getSortedChatMessages();
+    const partnerName = currentRole === "miguel" ? "Patri" : "Miguel";
+    if (!msgs.length) {
+      return `<div class="chat-empty">Sin mensajes todavía. Escribe aquí a <strong>${esc(partnerName)}</strong> para compartir pistas, horas o resultados cuando no estéis hablando en voz alta.</div>`;
+    }
+    return msgs.map((m) => {
+      const isMe = m.byRole === currentRole;
+      const author = m.byRole === "miguel" ? "Miguel" : "Patri";
+      const dayTag = m.day ? `<span class="chat-day-pill">Día ${String(m.day).padStart(2, "0")}</span>` : "";
+      return `
+        <div class="chat-msg-row ${isMe ? "is-me" : "is-partner"}">
+          <div class="chat-bubble role-${esc(m.byRole)}">${esc(m.text)}</div>
+          <div class="chat-msg-meta">
+            <span>${esc(author)}</span>
+            ${dayTag}
+            <span>${esc(formatChatTime(m.at))}</span>
+          </div>
+        </div>`;
+    }).join("");
+  }
+
+  function refreshOpenChatThread() {
+    if (!chatModalOpen) return;
+    const thread = document.getElementById("chat-thread-box");
+    if (!thread) return;
+    const nearBottom = (thread.scrollHeight - thread.scrollTop - thread.clientHeight) < 80;
+    thread.innerHTML = buildChatThreadHtml();
+    if (nearBottom) {
+      thread.scrollTop = thread.scrollHeight;
+    }
+    const partnerRole = currentRole === "miguel" ? "patri" : "miguel";
+    const partnerOnline = window.SyncEngine.isRoleOnline(partnerRole);
+    const lastSeen = syncState.presence?.[partnerRole]?.lastSeen;
+    const presEl = document.getElementById("chat-presence-label");
+    const dotEl = document.getElementById("chat-presence-dot");
+    if (dotEl) dotEl.classList.toggle("is-online", partnerOnline);
+    if (presEl) {
+      presEl.textContent = partnerOnline
+        ? "En línea ahora"
+        : lastSeen ? `Últ. vez ${formatRelTime(lastSeen)}` : "Sin conexión activa";
+    }
+    markChatAsRead();
+    updateChatFabBadge();
+  }
+
+  function openChatModal(triggerEl) {
+    if (!currentRole) return;
+    const partnerRole = currentRole === "miguel" ? "patri" : "miguel";
+    const partnerName = partnerRole === "miguel" ? "Miguel" : "Patri";
+    const partnerOnline = window.SyncEngine.isRoleOnline(partnerRole);
+    const lastSeen = syncState.presence?.[partnerRole]?.lastSeen;
+    const presText = partnerOnline
+      ? "En línea ahora"
+      : lastSeen ? `Últ. vez ${formatRelTime(lastSeen)}` : "Sin conexión activa";
+    const defaultTagDay = activeTab === "day" && selectedDayNum >= 1 && selectedDayNum <= 24;
+    const dayNumStr = String(selectedDayNum).padStart(2, "0");
+
+    showModal(`
+      <div class="chat-modal-head">
+        <div>
+          <span class="badge badge-frost">CHAT EN VIVO · MIGUEL Y PATRI</span>
+          <h3 id="adv-modal-title" class="serif" style="font-size:1.38rem;margin:6px 0 2px;">Canal con ${esc(partnerName)}</h3>
+        </div>
+        <span class="chat-presence-pill">
+          <span id="chat-presence-dot" class="chat-presence-dot ${partnerOnline ? "is-online" : ""}" aria-hidden="true"></span>
+          <span id="chat-presence-label">${esc(presText)}</span>
+        </span>
+      </div>
+      <div id="chat-thread-box" class="chat-thread" role="log" aria-live="polite" aria-label="Mensajes del chat">${buildChatThreadHtml()}</div>
+      <form id="chat-compose-form" class="chat-compose-form">
+        <div class="chat-tag-row">
+          <label class="chat-tag-check">
+            <input type="checkbox" id="chat-tag-day-chk" ${defaultTagDay ? "checked" : ""}>
+            <span>Etiquetar como Día ${dayNumStr}</span>
+          </label>
+          <span class="mono" style="font-size:0.66rem;">Máx. 600 car.</span>
+        </div>
+        <div class="chat-compose-row">
+          <input type="text" id="chat-msg-input" class="adv-input" maxlength="600" autocomplete="off" aria-label="Mensaje para ${esc(partnerName)}" placeholder="Escribe a ${esc(partnerName)}...">
+          <button type="submit" class="btn btn-sm btn-primary" id="chat-send-btn">Enviar</button>
+        </div>
+      </form>
+    `, triggerEl);
+    chatModalOpen = true;
+    markChatAsRead();
+    updateChatFabBadge();
+
+    const thread = document.getElementById("chat-thread-box");
+    if (thread) thread.scrollTop = thread.scrollHeight;
+
+    document.getElementById("chat-compose-form")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const inp = document.getElementById("chat-msg-input");
+      const tagChk = document.getElementById("chat-tag-day-chk");
+      if (!inp) return;
+      const clean = inp.value.trim();
+      if (!clean) {
+        window.AudioFX.error();
+        return;
+      }
+      const dTag = tagChk?.checked ? selectedDayNum : null;
+      window.AudioFX.click();
+      window.SyncEngine.sendChatMessage(currentRole, clean, dTag);
+      inp.value = "";
+      refreshOpenChatThread();
+      const box = document.getElementById("chat-thread-box");
+      if (box) box.scrollTop = box.scrollHeight;
+    });
+  }
+
   let partnerToastBaselineReady = false;
 
   function detectPartnerProgressToast(newSt) {
@@ -4923,6 +5078,15 @@
       showToast(`${partnerName} ha enviado una propuesta conjunta para el Careo Final.`);
     }
 
+    const prevChatIds = new Set(Object.keys(prevSyncSnap.chatMessages || {}));
+    const newPartnerMsgs = getSortedChatMessages(newSt).filter((m) => m.byRole === partnerRole && !prevChatIds.has(m.id));
+    if (newPartnerMsgs.length > 0 && !chatModalOpen) {
+      const lastMsg = newPartnerMsgs[newPartnerMsgs.length - 1];
+      const preview = lastMsg.text.length > 48 ? `${lastMsg.text.slice(0, 47)}…` : lastMsg.text;
+      window.AudioFX.partnerPing?.();
+      showToast(`${partnerName}: «${preview}»`, "Abrir", () => openChatModal());
+    }
+
     prevSyncSnap = JSON.parse(JSON.stringify(newSt));
   }
 
@@ -4980,7 +5144,15 @@
       } else if (e.target.closest("[data-force-sync-now]")) {
         window.SyncEngine.forceSyncNow?.();
         showToast("Intentando sincronizar cambios pendientes...");
+      } else if (e.target.closest("[data-open-chat]")) {
+        window.AudioFX.click();
+        openChatModal(e.target.closest("[data-open-chat]"));
       }
+    });
+
+    document.getElementById("chat-fab-btn")?.addEventListener("click", (e) => {
+      window.AudioFX.click();
+      openChatModal(e.currentTarget);
     });
 
     if (window.AudioFX && typeof window.AudioFX.onVisualCue === "function") {
@@ -5151,6 +5323,10 @@
       renderAdminBar();
       renderActiveTab();
       updateDockIndicator();
+      updateChatFabBadge();
+      if (chatModalOpen && document.getElementById("adv-modal")?.classList.contains("open")) {
+        refreshOpenChatThread();
+      }
       if (openModalSuspectId && document.getElementById("adv-modal")?.classList.contains("open")) {
         openSuspectModal(openModalSuspectId, null, true);
       }
@@ -5158,6 +5334,7 @@
 
     selectDefaultDay();
     window.SyncEngine.init();
+    updateChatFabBadge();
     if (currentRole) {
       window.SyncEngine.markPresence(currentRole);
       maybeShowFirstDedication();

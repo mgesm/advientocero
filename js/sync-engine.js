@@ -64,7 +64,8 @@ window.SyncEngine = (() => {
       notesMeta: null,     // { updatedBy, updatedAt }
       fieldDispatch: {},   // { "1": { miguel: { text, at }, patri: { text, at } } }
       suspectNotes: {},    // { "s03": { miguel: { stance, note, at }, patri: { stance, note, at } } }
-      hintsUnlocked: {},   // { "1": 0..3 }
+      chatMessages: {},    // { "m_...": { id, byRole, text, day, at } }
+      hintsUnlocked: {},   // { "1": 0..4 }
       pinnedClues: [],     // ["day-1", "suspect-s03", ...]
       pinnedCluesUpdatedAt: 0,
       lastActivity: {},    // { miguel: { kind, label, day, suspectId, at }, patri: { ... } }
@@ -123,8 +124,26 @@ window.SyncEngine = (() => {
     if (!out.discardedMap || typeof out.discardedMap !== "object" || Array.isArray(out.discardedMap)) out.discardedMap = {};
     if (!out.fieldDispatch || typeof out.fieldDispatch !== "object" || Array.isArray(out.fieldDispatch)) out.fieldDispatch = {};
     if (!out.suspectNotes || typeof out.suspectNotes !== "object" || Array.isArray(out.suspectNotes)) out.suspectNotes = {};
+    if (!out.chatMessages || typeof out.chatMessages !== "object" || Array.isArray(out.chatMessages)) out.chatMessages = {};
     if (!out.lastActivity || typeof out.lastActivity !== "object" || Array.isArray(out.lastActivity)) out.lastActivity = {};
     if (typeof out.sharedNotes !== "string") out.sharedNotes = "";
+
+    const cleanChatEntries = Object.entries(out.chatMessages)
+      .map(([k, v]) => {
+        if (!v || typeof v !== "object") return null;
+        const rk = v.byRole === "miguel" || v.byRole === "patri" ? v.byRole : "";
+        const txt = String(v.text || "").trim().slice(0, 600);
+        const at = Number(v.at) || 0;
+        if (!rk || !txt || !at) return null;
+        const id = String(v.id || k).replace(/[^a-zA-Z0-9_-]/g, "");
+        if (!id) return null;
+        const dNum = v.day ? Number(v.day) : null;
+        return [id, { id, byRole: rk, text: txt, day: Number.isFinite(dNum) && dNum >= 1 && dNum <= 24 ? dNum : null, at }];
+      })
+      .filter(Boolean)
+      .sort((a, b) => a[1].at - b[1].at)
+      .slice(-150);
+    out.chatMessages = Object.fromEntries(cleanChatEntries);
 
     healDualLockDays(out);
 
@@ -236,6 +255,9 @@ window.SyncEngine = (() => {
       });
       if (Object.keys(outS).length) merged.suspectNotes[sid] = outS;
     });
+
+    const mergedChat = Object.assign({}, r.chatMessages || {}, l.chatMessages || {});
+    merged.chatMessages = mergedChat;
 
     ["miguel", "patri"].forEach((rk) => {
       const la = l.lastActivity?.[rk];
@@ -368,6 +390,10 @@ window.SyncEngine = (() => {
       ["miguel", "patri"].forEach((rk) => {
         if (sn[rk]) patch[`suspectNotes/${sid}/${rk}`] = sn[rk];
       });
+    });
+    Object.keys(merged.chatMessages || {}).forEach((mid) => {
+      const msg = merged.chatMessages[mid];
+      if (msg && msg.text) patch[`chatMessages/${mid}`] = msg;
     });
     if (merged.sharedNotes || merged.notesMeta) {
       patch.sharedNotes = typeof merged.sharedNotes === "string" ? merged.sharedNotes : "";
@@ -599,7 +625,7 @@ window.SyncEngine = (() => {
   function unlockHint(dayNum, byRole) {
     const key = String(dayNum);
     const cur = Number(state.hintsUnlocked[key]) || 0;
-    if (cur >= 3) return;
+    if (cur >= 4) return;
     state.hintsUnlocked[key] = cur + 1;
     const act = recordRoleActivity(byRole || activeRole, "day", `Consultó pista ${cur + 1} en el Día ${String(dayNum).padStart(2, "0")}`, { day: dayNum });
     saveLocal();
@@ -608,7 +634,7 @@ window.SyncEngine = (() => {
 
     if (mode === "firebase" && roomRef) {
       roomRef.child(`hintsUnlocked/${key}`).transaction((remoteCur) => {
-        return Math.min(3, (Number(remoteCur) || 0) + 1);
+        return Math.min(4, (Number(remoteCur) || 0) + 1);
       }, (err) => {
         if (err) handleWriteError(err);
         else if (act) {
@@ -658,6 +684,39 @@ window.SyncEngine = (() => {
       roomRef.update(patch).then(() => clearWriteOk(seq)).catch(handleWriteError);
     }
     notify();
+  }
+
+  function sendChatMessage(role, text, dayNum = null) {
+    const rk = role === "miguel" || role === "patri" ? role : activeRole;
+    const clean = String(text || "").trim().slice(0, 600);
+    if ((rk !== "miguel" && rk !== "patri") || !clean) return null;
+    if (!state.chatMessages || typeof state.chatMessages !== "object") state.chatMessages = {};
+    const now = Date.now();
+    const id = `m_${now}_${Math.random().toString(36).slice(2, 7)}`;
+    const dNum = dayNum ? Number(dayNum) : null;
+    const validDay = Number.isFinite(dNum) && dNum >= 1 && dNum <= 24 ? dNum : null;
+    const entry = { id, byRole: rk, text: clean, day: validDay, at: now };
+    state.chatMessages[id] = entry;
+    const keys = Object.keys(state.chatMessages);
+    if (keys.length > 150) {
+      const sorted = Object.entries(state.chatMessages).sort((a, b) => (a[1]?.at || 0) - (b[1]?.at || 0)).slice(-150);
+      state.chatMessages = Object.fromEntries(sorted);
+    }
+    const actLabel = validDay
+      ? `Escribió en el chat (Día ${String(validDay).padStart(2, "0")})`
+      : "Envió un mensaje en el chat";
+    const act = recordRoleActivity(rk, "chat", actLabel, { day: validDay });
+    saveLocal();
+    setDirty(true);
+    const seq = ++writeSeq;
+    if (mode === "firebase" && roomRef) {
+      const patch = {};
+      patch[`chatMessages/${id}`] = entry;
+      if (act) patch[`lastActivity/${act.rk}`] = act.entry;
+      roomRef.update(patch).then(() => clearWriteOk(seq)).catch(handleWriteError);
+    }
+    notify();
+    return entry;
   }
 
   function saveSuspectNote(suspectId, role, stance, note) {
@@ -933,6 +992,7 @@ window.SyncEngine = (() => {
     unlockHint,
     saveNotes,
     sendFieldDispatch,
+    sendChatMessage,
     saveSuspectNote,
     togglePinnedClue,
     importBackupState,

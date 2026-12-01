@@ -1,4 +1,4 @@
-const CACHE_NAME = "adviento-cero-v2.26.4";
+const CACHE_NAME = "adviento-cero-v2.27.0";
 const CRITICAL_PRECACHE_ASSETS = [
   "./",
   "./index.html",

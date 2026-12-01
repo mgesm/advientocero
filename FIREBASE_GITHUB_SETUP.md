@@ -58,6 +58,11 @@ Esta guía conecta la sincronización en tiempo real entre el móvil de **Miguel
                }
              }
            },
+           "chatMessages": {
+             "$msgId": {
+               ".validate": "!newData.exists() || (newData.hasChildren(['byRole', 'text', 'at']) && (newData.child('byRole').val() === 'miguel' || newData.child('byRole').val() === 'patri') && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 600 && newData.child('at').isNumber())"
+             }
+           },
            "pinnedClues": {
              "$idx": {
                ".validate": "newData.isString() && newData.val().length <= 24"
