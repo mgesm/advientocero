@@ -364,7 +364,17 @@ window.SyncEngine = (() => {
   function buildDeltaPatch(merged) {
     const patch = {};
     Object.keys(merged.days).forEach((k) => {
-      patch[`days/${k}`] = merged.days[k];
+      const d = merged.days[k];
+      if (!d || typeof d !== "object") return;
+      if (d.miguelSolved) patch[`days/${k}/miguelSolved`] = true;
+      if (d.patriSolved) patch[`days/${k}/patriSolved`] = true;
+      if (d.solved) {
+        patch[`days/${k}/solved`] = true;
+        if (d.discardId) patch[`days/${k}/discardId`] = d.discardId;
+        if (d.forensicTag) patch[`days/${k}/forensicTag`] = d.forensicTag;
+        if (d.conclusion) patch[`days/${k}/conclusion`] = d.conclusion;
+        if (d.solvedAt) patch[`days/${k}/solvedAt`] = d.solvedAt;
+      }
     });
     Object.keys(merged.hintsUnlocked).forEach((k) => {
       patch[`hintsUnlocked/${k}`] = merged.hintsUnlocked[k];
