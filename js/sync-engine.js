@@ -495,7 +495,7 @@ window.SyncEngine = (() => {
                 }
               }
             } else {
-              state = normalizeState(remote);
+              state = mergeMonotone(state, remote);
               saveLocal();
             }
             notify();
