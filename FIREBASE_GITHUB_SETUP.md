@@ -27,43 +27,54 @@ Esta guía conecta la sincronización en tiempo real entre el móvil de **Miguel
        "rooms": {
          "miguel-patri-ventisquero-2026": {
            ".read": true,
-           ".write": "newData.exists() && (!data.exists() || (newData.hasChild('meta') && (!newData.child('sharedNotes').exists() || (newData.child('sharedNotes').isString() && newData.child('sharedNotes').val().length <= 20000))))",
+           ".write": "newData.exists() && (!newData.child('sharedNotes').exists() || (newData.child('sharedNotes').isString() && newData.child('sharedNotes').val().length <= 20000))",
            "days": {
              "$dayKey": {
-               ".validate": "newData.hasChildren(['solved']) && newData.child('solved').isBoolean()"
+               ".validate": "newData.isObject() || newData.hasChildren(['miguelSolved']) || newData.hasChildren(['patriSolved']) || newData.hasChildren(['solved'])"
              }
            },
-           "discardedIds": {
-             "$idx": {
-               ".validate": "newData.isString() && newData.val().length <= 8"
+           "discardedMap": {
+             "$sid": {
+               ".validate": "newData.isBoolean()"
              }
            },
            "sharedNotes": {
              ".validate": "newData.isString() && newData.val().length <= 20000"
            },
+           "notesMeta": {
+             ".validate": "!newData.exists() || (newData.child('updatedAt').isNumber())"
+           },
            "fieldDispatch": {
-             ".validate": "newData.isString() && newData.val().length <= 4000"
+             "$dayKey": {
+               "$role": {
+                 ".validate": "!newData.exists() || (newData.child('text').isString() && newData.child('text').val().length <= 4000 && newData.child('at').isNumber())"
+               }
+             }
            },
            "suspectNotes": {
              "$sid": {
-               ".validate": "newData.isString() && newData.val().length <= 600"
+               "$role": {
+                 ".validate": "!newData.exists() || (newData.child('note').isString() && newData.child('note').val().length <= 600 && newData.child('at').isNumber())"
+               }
              }
            },
            "pinnedClues": {
              "$idx": {
-               ".validate": "newData.isString() && newData.val().length <= 16"
+               ".validate": "newData.isString() && newData.val().length <= 24"
              }
            },
            "finalProposal": {
-             ".validate": "!newData.exists() || (newData.hasChildren(['culpritId', 'proposedBy']) && newData.child('culpritId').isString() && newData.child('culpritId').val().length <= 8)"
+             ".validate": "!newData.exists() || (newData.hasChildren(['suspectId', 'byRole']) && newData.child('suspectId').isString() && newData.child('suspectId').val().length <= 8)"
+           },
+           "lastActivity": {
+             "$role": {
+               ".validate": "!newData.exists() || (newData.child('label').isString() && newData.child('at').isNumber())"
+             }
            },
            "presence": {
              "$role": {
-               ".validate": "!newData.exists() || (newData.child('online').isBoolean() && newData.child('lastSeen').isNumber())"
+               ".validate": "!newData.exists() || newData.child('lastSeen').isNumber() || newData.child('connections').exists() || newData.child('viewingDay').exists()"
              }
-           },
-           "meta": {
-             ".validate": "newData.hasChildren(['updatedAt']) && newData.child('updatedAt').isNumber()"
            }
          },
          "miguel-patri-ventisquero-2026-test": {
