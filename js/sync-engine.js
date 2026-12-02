@@ -583,46 +583,30 @@ window.SyncEngine = (() => {
     const seq = ++writeSeq;
 
     if (mode === "firebase" && roomRef) {
+      const patch = {};
       if (dayMode === "dual-lock") {
-        roomRef.child(`days/${key}`).transaction((cur) => {
-          const next = Object.assign({}, cur || {});
-          if (role === "miguel") next.miguelSolved = true;
-          else next.patriSolved = true;
-          if (next.miguelSolved && next.patriSolved && decoded) {
-            next.solved = true;
-            next.discardId = decoded.discardId || null;
-            next.forensicTag = decoded.forensicTag;
-            next.conclusion = decoded.conclusion;
-            next.solvedAt = next.solvedAt || Date.now();
+        patch[`days/${key}/${role === "miguel" ? "miguelSolved" : "patriSolved"}`] = true;
+        if (state.days[key].solved && decoded) {
+          patch[`days/${key}/solved`] = true;
+          if (decoded.discardId) {
+            patch[`days/${key}/discardId`] = decoded.discardId;
+            patch[`discardedMap/${decoded.discardId}`] = true;
           }
-          return next;
-        }, (err, committed, snap) => {
-          if (err) {
-            handleWriteError(err);
-            return;
-          }
-          if (committed && snap) {
-            const val = snap.val();
-            const postPatch = {};
-            if (val && val.solved && val.discardId) postPatch[`discardedMap/${val.discardId}`] = true;
-            if (act) {
-              postPatch[`lastActivity/${act.rk}`] = Object.assign({}, act.entry, {
-                label: val && val.solved ? `Completó el Día ${numStr}` : `Validó su parte del Día ${numStr}`
-              });
-            }
-            if (Object.keys(postPatch).length > 0) {
-              roomRef.update(postPatch)
-                .then(() => clearWriteOk(seq))
-                .catch(handleWriteError);
-            } else {
-              clearWriteOk(seq);
-            }
-          }
-        });
+          if (decoded.forensicTag) patch[`days/${key}/forensicTag`] = decoded.forensicTag;
+          if (decoded.conclusion) patch[`days/${key}/conclusion`] = decoded.conclusion;
+          if (state.days[key].solvedAt) patch[`days/${key}/solvedAt`] = state.days[key].solvedAt;
+        }
+        if (act) patch[`lastActivity/${act.rk}`] = act.entry;
+        roomRef.update(patch).then(() => clearWriteOk(seq)).catch(handleWriteError);
       } else if (decoded) {
-        const patch = {};
-        patch[`days/${key}`] = state.days[key];
-        if (decoded.discardId) patch[`discardedMap/${decoded.discardId}`] = true;
+        patch[`days/${key}/solved`] = true;
+        if (decoded.discardId) {
+          patch[`days/${key}/discardId`] = decoded.discardId;
+          patch[`discardedMap/${decoded.discardId}`] = true;
+        }
+        if (decoded.forensicTag) patch[`days/${key}/forensicTag`] = decoded.forensicTag;
+        if (decoded.conclusion) patch[`days/${key}/conclusion`] = decoded.conclusion;
+        if (state.days[key].solvedAt) patch[`days/${key}/solvedAt`] = state.days[key].solvedAt;
         if (act) patch[`lastActivity/${act.rk}`] = act.entry;
         roomRef.update(patch).then(() => clearWriteOk(seq)).catch(handleWriteError);
       }
