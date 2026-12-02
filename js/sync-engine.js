@@ -114,15 +114,29 @@ window.SyncEngine = (() => {
     });
   }
 
+  function coerceNumericMap(val) {
+    if (!val || typeof val !== "object") return {};
+    if (Array.isArray(val)) {
+      const obj = {};
+      for (let i = 0; i < val.length; i++) {
+        if (val[i] !== null && val[i] !== undefined) {
+          obj[String(i)] = val[i];
+        }
+      }
+      return obj;
+    }
+    return val;
+  }
+
   function normalizeState(rawObj) {
     const safeRaw = rawObj && typeof rawObj === "object" && !Array.isArray(rawObj) ? rawObj : {};
     const out = Object.assign(createDefaultState(), safeRaw);
     out.schemaVersion = SCHEMA_VERSION;
-    if (!out.days || typeof out.days !== "object" || Array.isArray(out.days)) out.days = {};
-    if (!out.hintsUnlocked || typeof out.hintsUnlocked !== "object" || Array.isArray(out.hintsUnlocked)) out.hintsUnlocked = {};
+    out.days = coerceNumericMap(out.days);
+    out.hintsUnlocked = coerceNumericMap(out.hintsUnlocked);
+    out.fieldDispatch = coerceNumericMap(out.fieldDispatch);
     if (!out.presence || typeof out.presence !== "object" || Array.isArray(out.presence)) out.presence = {};
     if (!out.discardedMap || typeof out.discardedMap !== "object" || Array.isArray(out.discardedMap)) out.discardedMap = {};
-    if (!out.fieldDispatch || typeof out.fieldDispatch !== "object" || Array.isArray(out.fieldDispatch)) out.fieldDispatch = {};
     if (!out.suspectNotes || typeof out.suspectNotes !== "object" || Array.isArray(out.suspectNotes)) out.suspectNotes = {};
     if (!out.chatMessages || typeof out.chatMessages !== "object" || Array.isArray(out.chatMessages)) out.chatMessages = {};
     if (!out.lastActivity || typeof out.lastActivity !== "object" || Array.isArray(out.lastActivity)) out.lastActivity = {};
